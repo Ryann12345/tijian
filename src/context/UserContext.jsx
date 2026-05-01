@@ -1,4 +1,4 @@
-import React, { createContext, useState, useContext } from 'react';
+import React, { createContext, useState, useContext, useCallback } from 'react';
 
 const UserContext = createContext();
 
@@ -10,49 +10,49 @@ export const UserProvider = ({ children }) => {
     recommendedHospitals: [],
   });
 
-  const updateBasicInfo = (info) => {
+  const updateBasicInfo = useCallback((info) => {
     setUserData(prev => ({
       ...prev,
       basicInfo: { ...prev.basicInfo, ...info }
     }));
-  };
+  }, []);
 
-  const addConsultationMessage = (message) => {
+  const addConsultationMessage = useCallback((message) => {
     setUserData(prev => ({
       ...prev,
       consultationHistory: [...prev.consultationHistory, message]
     }));
-  };
+  }, []);
 
-  const clearConsultationHistory = () => {
+  const clearConsultationHistory = useCallback(() => {
     setUserData(prev => ({
       ...prev,
       consultationHistory: []
     }));
-  };
+  }, []);
 
-  const setHealthPlan = (plan) => {
+  const setHealthPlan = useCallback((plan) => {
     setUserData(prev => ({
       ...prev,
       healthPlan: plan
     }));
-  };
+  }, []);
 
-  const setRecommendedHospitals = (hospitals) => {
+  const setRecommendedHospitals = useCallback((hospitals) => {
     setUserData(prev => ({
       ...prev,
       recommendedHospitals: hospitals
     }));
-  };
+  }, []);
 
-  const resetAll = () => {
+  const resetAll = useCallback(() => {
     setUserData({
       basicInfo: null,
       consultationHistory: [],
       healthPlan: null,
       recommendedHospitals: [],
     });
-  };
+  }, []);
 
   return (
     <UserContext.Provider value={{

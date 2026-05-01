@@ -6,7 +6,6 @@ import {
   Typography,
   Avatar,
   Spin,
-  Empty,
   Alert,
   Row,
   Col,
@@ -17,7 +16,6 @@ import {
   UserOutlined,
   RobotOutlined,
   SendOutlined,
-  ArrowRightOutlined,
   MedicineBoxOutlined,
   HomeOutlined,
   ArrowLeftOutlined,
@@ -35,16 +33,17 @@ const Consultation = () => {
   const [inputValue, setInputValue] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [canGeneratePlan, setCanGeneratePlan] = useState(false)
-  const [hasInitialized, setHasInitialized] = useState(false)
+  const hasInitializedRef = useRef(false)
   const messagesEndRef = useRef(null)
+  const chatContainerRef = useRef(null)
 
-  const scrollToBottom = () => {
+  const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }
+  }, [])
 
   useEffect(() => {
     scrollToBottom()
-  }, [userData.consultationHistory])
+  }, [userData.consultationHistory, scrollToBottom])
 
   const getGreetingMessage = useCallback(() => {
     const userInfo = userData.basicInfo
@@ -72,7 +71,7 @@ ${userInfo?.weight ? `- 体重：${userInfo.weight}kg` : ''}
 我注意到您还没有填写基本健康信息。为了给您提供更精准的体检方案，建议您先完成健康问卷。
 
 您可以：
-1. 点击下方"填写健康问卷"按钮，先完成基本信息填写
+1. 点击上方"填写健康问卷"按钮，先完成基本信息填写
 2. 或者直接在这里告诉我您的健康状况，我也可以为您提供建议
 
 请问您想先了解哪方面的健康问题？`
@@ -80,16 +79,16 @@ ${userInfo?.weight ? `- 体重：${userInfo.weight}kg` : ''}
   }, [userData.basicInfo])
 
   useEffect(() => {
-    if (!hasInitialized && userData.consultationHistory.length === 0) {
+    if (!hasInitializedRef.current && userData.consultationHistory.length === 0) {
+      hasInitializedRef.current = true
       const greeting = getGreetingMessage()
       addConsultationMessage({
         role: 'assistant',
         content: greeting,
         timestamp: Date.now(),
       })
-      setHasInitialized(true)
     }
-  }, [hasInitialized, userData.consultationHistory.length, getGreetingMessage, addConsultationMessage])
+  }, [])
 
   const handleSend = () => {
     if (!inputValue.trim() || isLoading) return
@@ -100,6 +99,7 @@ ${userInfo?.weight ? `- 体重：${userInfo.weight}kg` : ''}
       timestamp: Date.now(),
     })
 
+    const userMessage = inputValue.trim()
     setInputValue('')
     setIsLoading(true)
 
@@ -415,129 +415,120 @@ ${userInfo?.weight ? `- 体重：${userInfo.weight}kg` : ''}
   }
 
   const handleStartOver = () => {
+    hasInitializedRef.current = false
     clearConsultationHistory()
-    setHasInitialized(false)
+    setCanGeneratePlan(false)
   }
 
   const hasBasicInfo = userData.basicInfo && (userData.basicInfo.age || userData.basicInfo.gender)
 
   return (
-    <div>
-      {/* 顶部导航和提示 */}
-      <Card
-        className="card-shadow"
-        bordered={false}
-        style={{ marginBottom: '24px' }}
-      >
-        <Row gutter={[16, 16]} align="middle">
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ marginBottom: '16px' }}>
+        <Row gutter={[16, 12]} align="middle">
           <Col flex="auto">
-            <div style={{ textAlign: 'center' }}>
-              <Title level={2} style={{ margin: 0 }}>
-                <RobotOutlined style={{ marginRight: '12px' }} />
-                AI健康问诊
-              </Title>
-              <Paragraph style={{ color: '#8c8c8c', margin: '8px 0 0 0' }}>
-                AI将根据您填写的信息进行深入问诊，让体检方案更精准
-              </Paragraph>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <Avatar
+                size={48}
+                style={{
+                  background: 'linear-gradient(135deg, #1890ff 0%, #36cfc9 100%)',
+                }}
+                icon={<RobotOutlined style={{ fontSize: '24px' }} />}
+              />
+              <div>
+                <Title level={4} style={{ margin: 0 }}>AI健康问诊</Title>
+                <Text type="secondary" style={{ fontSize: '12px' }}>
+                  AI将根据您填写的信息进行深入问诊
+                </Text>
+              </div>
             </div>
           </Col>
-        </Row>
-
-        {/* 快捷导航 */}
-        <Row gutter={[16, 8]} style={{ marginTop: '16px' }} justify="center">
           <Col>
-            <Button
-              icon={<HomeOutlined />}
-              onClick={() => navigate('/')}
-            >
-              返回首页
-            </Button>
+            <Space>
+              <Button
+                icon={<HomeOutlined />}
+                onClick={() => navigate('/')}
+              >
+                首页
+              </Button>
+              {!hasBasicInfo ? (
+                <Button
+                  type="primary"
+                  icon={<FormOutlined />}
+                  onClick={() => navigate('/questionnaire')}
+                >
+                  填写问卷
+                </Button>
+              ) : (
+                <Button
+                  icon={<ArrowLeftOutlined />}
+                  onClick={() => navigate('/questionnaire')}
+                >
+                  修改信息
+                </Button>
+              )}
+            </Space>
           </Col>
-          {!hasBasicInfo && (
-            <Col>
-              <Button
-                type="primary"
-                icon={<FormOutlined />}
-                onClick={() => navigate('/questionnaire')}
-              >
-                填写健康问卷
-              </Button>
-            </Col>
-          )}
-          {hasBasicInfo && (
-            <Col>
-              <Button
-                icon={<ArrowLeftOutlined />}
-                onClick={() => navigate('/questionnaire')}
-              >
-                修改健康信息
-              </Button>
-            </Col>
-          )}
         </Row>
 
-        {/* 当前信息摘要 */}
         {hasBasicInfo && (
-          <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid #f0f0f0' }}>
-            <Text type="secondary" style={{ marginRight: '16px' }}>
-              当前已收集信息：
+          <div style={{ marginTop: '12px', padding: '12px 16px', background: '#f0f7ff', borderRadius: '8px' }}>
+            <Text type="secondary" style={{ marginRight: '12px', fontSize: '12px' }}>
+              已收集信息：
             </Text>
-            <Space wrap>
-              <Tag color="blue">年龄：{userData.basicInfo?.age || '未填写'}岁</Tag>
-              <Tag color="green">
+            <Space size={[4, 4]} wrap>
+              <Tag color="blue" style={{ margin: 0, fontSize: '12px' }}>
+                年龄：{userData.basicInfo?.age || '未填写'}岁
+              </Tag>
+              <Tag color="green" style={{ margin: 0, fontSize: '12px' }}>
                 性别：{userData.basicInfo?.gender === 'male' ? '男' : userData.basicInfo?.gender === 'female' ? '女' : '未填写'}
               </Tag>
-              <Tag color="purple">地区：{userData.basicInfo?.province || '未填写'}</Tag>
+              <Tag color="purple" style={{ margin: 0, fontSize: '12px' }}>
+                地区：{userData.basicInfo?.province || '未填写'}
+              </Tag>
               {userData.basicInfo?.workType && (
-                <Tag color="orange">工作类型</Tag>
+                <Tag color="orange" style={{ margin: 0, fontSize: '12px' }}>工作类型</Tag>
               )}
               {userData.basicInfo?.smoking !== 'no' && userData.basicInfo?.smoking && (
-                <Tag color="red">吸烟</Tag>
+                <Tag color="red" style={{ margin: 0, fontSize: '12px' }}>吸烟</Tag>
               )}
               {userData.basicInfo?.drinking !== 'no' && userData.basicInfo?.drinking && (
-                <Tag color="gold">饮酒</Tag>
+                <Tag color="gold" style={{ margin: 0, fontSize: '12px' }}>饮酒</Tag>
               )}
             </Space>
           </div>
         )}
 
-        {/* 提示信息 */}
         {!hasBasicInfo && (
           <Alert
             message="您还没有填写基本健康信息"
-            description="建议先填写健康问卷，这样AI可以为您提供更精准的问诊服务。您也可以直接在下方与AI对话。"
+            description="建议先填写健康问卷，这样AI可以为您提供更精准的问诊服务。"
             type="warning"
             showIcon
-            style={{ marginTop: '16px' }}
-            action={
-              <Button
-                type="primary"
-                size="small"
-                onClick={() => navigate('/questionnaire')}
-              >
-                填写问卷
-              </Button>
-            }
+            style={{ marginTop: '12px' }}
+            size="small"
           />
         )}
-      </Card>
+      </div>
 
-      {/* 主要对话区域 */}
-      <Row gutter={[24, 24]}>
-        <Col xs={24} lg={18}>
+      <Row gutter={[16, 16]} style={{ flex: 1, minHeight: 0 }}>
+        <Col xs={24} lg={17} style={{ display: 'flex', flexDirection: 'column' }}>
           <Card
             className="card-shadow"
             bordered={false}
-            style={{ height: '600px', display: 'flex', flexDirection: 'column' }}
+            style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}
+            bodyStyle={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '16px' }}
           >
             <div
+              ref={chatContainerRef}
               style={{
                 flex: 1,
                 overflowY: 'auto',
-                padding: '16px',
-                marginBottom: '16px',
+                padding: '12px',
+                marginBottom: '12px',
                 background: '#fafafa',
                 borderRadius: '12px',
+                minHeight: '300px',
               }}
             >
               {userData.consultationHistory.length === 0 ? (
@@ -553,16 +544,17 @@ ${userInfo?.weight ? `- 体重：${userInfo.weight}kg` : ''}
                     key={index}
                     style={{
                       display: 'flex',
-                      gap: '12px',
-                      marginBottom: '20px',
+                      gap: '10px',
+                      marginBottom: '16px',
                       justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start',
                     }}
                   >
                     {msg.role === 'assistant' && (
                       <Avatar
-                        size={40}
+                        size={36}
                         style={{
                           background: 'linear-gradient(135deg, #1890ff 0%, #36cfc9 100%)',
+                          flexShrink: 0,
                         }}
                         icon={<RobotOutlined />}
                       />
@@ -571,6 +563,7 @@ ${userInfo?.weight ? `- 体重：${userInfo.weight}kg` : ''}
                     <div
                       style={{
                         maxWidth: '80%',
+                        minWidth: '100px',
                       }}
                     >
                       <div
@@ -581,7 +574,7 @@ ${userInfo?.weight ? `- 体重：${userInfo.weight}kg` : ''}
                       </div>
                       <div
                         style={{
-                          fontSize: '12px',
+                          fontSize: '11px',
                           color: '#bfbfbf',
                           marginTop: '4px',
                           textAlign: msg.role === 'user' ? 'right' : 'left',
@@ -596,8 +589,8 @@ ${userInfo?.weight ? `- 体重：${userInfo.weight}kg` : ''}
 
                     {msg.role === 'user' && (
                       <Avatar
-                        size={40}
-                        style={{ background: '#1890ff' }}
+                        size={36}
+                        style={{ background: '#1890ff', flexShrink: 0 }}
                         icon={<UserOutlined />}
                       />
                     )}
@@ -606,9 +599,9 @@ ${userInfo?.weight ? `- 体重：${userInfo.weight}kg` : ''}
               )}
 
               {isLoading && (
-                <div style={{ display: 'flex', gap: '12px', marginBottom: '20px' }}>
+                <div style={{ display: 'flex', gap: '10px', marginBottom: '16px' }}>
                   <Avatar
-                    size={40}
+                    size={36}
                     style={{
                       background: 'linear-gradient(135deg, #1890ff 0%, #36cfc9 100%)',
                     }}
@@ -627,8 +620,8 @@ ${userInfo?.weight ? `- 体重：${userInfo.weight}kg` : ''}
               <div ref={messagesEndRef} />
             </div>
 
-            <div style={{ borderTop: '1px solid #f0f0f0', paddingTop: '16px' }}>
-              <div style={{ display: 'flex', gap: '12px' }}>
+            <div style={{ borderTop: '1px solid #f0f0f0', paddingTop: '12px' }}>
+              <div style={{ display: 'flex', gap: '10px' }}>
                 <TextArea
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
@@ -651,34 +644,64 @@ ${userInfo?.weight ? `- 体重：${userInfo.weight}kg` : ''}
           </Card>
         </Col>
 
-        <Col xs={24} lg={6}>
-          <Card className="card-shadow" bordered={false} title="问诊贴士">
+        <Col xs={24} lg={7} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <Card
+            className="card-shadow"
+            bordered={false}
+            size="small"
+            title={
+              <span>
+                <MedicineBoxOutlined style={{ marginRight: '8px' }} />
+                快捷操作
+              </span>
+            }
+          >
+            <Button
+              type="primary"
+              block
+              icon={<MedicineBoxOutlined />}
+              onClick={generatePlan}
+              loading={isLoading}
+              style={{ marginBottom: '8px', height: '44px' }}
+            >
+              直接生成体检方案
+            </Button>
+            <Text type="secondary" style={{ fontSize: '11px', display: 'block' }}>
+              基于已填写的信息，立即生成专属体检方案
+            </Text>
+          </Card>
+
+          <Card
+            className="card-shadow"
+            bordered={false}
+            size="small"
+            title="问诊贴士"
+          >
             <Alert
-              message="您提供的信息越详细，AI生成的体检方案越精准"
+              message="信息越详细，方案越精准"
               type="info"
               showIcon
-              style={{ marginBottom: '16px' }}
+              style={{ marginBottom: '12px', fontSize: '12px' }}
+              size="small"
             />
 
-            <div style={{ marginBottom: '16px' }}>
-              <Text strong style={{ display: 'block', marginBottom: '8px' }}>
+            <div style={{ marginBottom: '12px' }}>
+              <Text strong style={{ display: 'block', marginBottom: '6px', fontSize: '12px' }}>
                 您可以告诉AI：
               </Text>
-              <ul style={{ paddingLeft: '20px', margin: 0 }}>
-                <li style={{ marginBottom: '4px', color: '#595959' }}>近期的身体不适症状</li>
-                <li style={{ marginBottom: '4px', color: '#595959' }}>特定担心的健康问题</li>
-                <li style={{ marginBottom: '4px', color: '#595959' }}>以前体检的异常项目</li>
-                <li style={{ marginBottom: '4px', color: '#595959' }}>想重点检查的部位</li>
+              <ul style={{ paddingLeft: '18px', margin: 0, fontSize: '12px' }}>
+                <li style={{ marginBottom: '2px', color: '#595959' }}>近期身体不适症状</li>
+                <li style={{ marginBottom: '2px', color: '#595959' }}>特定担心的健康问题</li>
+                <li style={{ marginBottom: '2px', color: '#595959' }}>以前体检异常项目</li>
                 <li style={{ color: '#595959' }}>体检预算范围</li>
               </ul>
             </div>
 
-            {/* 快捷问题按钮 */}
-            <div style={{ marginBottom: '16px' }}>
-              <Text strong style={{ display: 'block', marginBottom: '8px' }}>
+            <div>
+              <Text strong style={{ display: 'block', marginBottom: '6px', fontSize: '12px' }}>
                 快捷问题：
               </Text>
-              <Space wrap>
+              <Space size={[4, 4]} wrap>
                 <Button
                   size="small"
                   onClick={() => setInputValue('我最近经常感到疲劳，需要检查什么？')}
@@ -707,44 +730,23 @@ ${userInfo?.weight ? `- 体重：${userInfo.weight}kg` : ''}
             </div>
           </Card>
 
-          {/* 生成方案按钮 */}
-          <Card
-            className="card-shadow"
-            bordered={false}
-            style={{ marginTop: '16px' }}
-          >
-            <Button
-              type="primary"
-              size="large"
-              block
-              icon={<MedicineBoxOutlined />}
-              onClick={generatePlan}
-              loading={isLoading}
-              style={{ marginBottom: '8px' }}
-            >
-              直接生成体检方案
-            </Button>
-            <Text type="secondary" style={{ fontSize: '12px' }}>
-              即使没有对话，也可以基于已填写的基本信息生成方案
-            </Text>
-          </Card>
-
           {canGeneratePlan && (
             <Card
               className="card-shadow"
               bordered={false}
-              style={{ marginTop: '16px' }}
+              size="small"
             >
               <Alert
                 message="信息已足够"
-                description="您已经提供了足够的信息，建议生成体检方案"
+                description="建议生成体检方案"
                 type="success"
                 showIcon
-                style={{ marginBottom: '16px' }}
+                style={{ marginBottom: '12px' }}
+                size="small"
               />
               <Button
                 block
-                style={{ marginTop: '8px' }}
+                size="small"
                 onClick={handleStartOver}
               >
                 重新问诊
